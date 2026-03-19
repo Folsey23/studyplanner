@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StudyBrain – AI Student Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --accent: #4A3F9F;
+    --accent-light: #EEEDFE;
+    --accent-mid: #7F77DD;
+    --teal: #1D9E75;
+    --teal-light: #E1F5EE;
+    --coral: #D85A30;
+    --coral-light: #FAECE7;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: rgba(0,0,0,0.12);
+    --surface: #ffffff;
+    --bg: #f5f4f0;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  #app { max-width: 940px; margin: 0 auto; padding: 1.5rem 1.5rem 3rem; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 1.5rem; border-bottom: 0.5px solid var(--border); margin-bottom: 1.5rem; }
+  .header-left h1 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; color: var(--text); }
+  .header-left p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .date-badge { background: var(--accent-light); color: var(--accent); font-size: 12px; font-weight: 500; padding: 6px 16px; border-radius: 20px; }
+  .tabs { display: flex; gap: 2px; margin-bottom: 1.5rem; border-bottom: 0.5px solid var(--border); }
+  .tab { background: none; border: none; padding: 10px 18px; font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -0.5px; transition: all 0.15s; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; }
+  .card-title { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 1rem; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .stat { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 14px; text-align: center; }
+  .stat-num { font-family: 'DM Serif Display', serif; font-size: 32px; color: var(--text); }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .days-row { display: flex; gap: 6px; justify-content: space-between; margin-bottom: 1rem; }
+  .day-cell { flex: 1; text-align: center; padding: 8px 4px; border-radius: var(--radius-md); border: 0.5px solid var(--border); cursor: pointer; transition: all 0.15s; background: var(--surface); }
+  .day-cell.today { background: var(--accent); border-color: var(--accent); }
+  .day-cell:not(.today):hover { background: var(--accent-light); border-color: var(--accent-mid); }
+  .day-name { font-size: 10px; font-weight: 500; color: var(--muted); }
+  .day-num { font-size: 16px; font-weight: 500; color: var(--text); margin-top: 2px; }
+  .day-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-mid); margin: 4px auto 0; }
+  .day-cell.today .day-name, .day-cell.today .day-num { color: white; }
+  .day-cell.today .day-dot { background: rgba(255,255,255,0.6); }
+  .schedule-block { border-radius: var(--radius-md); padding: 10px 13px; margin-bottom: 8px; }
+  .schedule-block .sb-time { font-size: 11px; font-weight: 500; margin-bottom: 3px; }
+  .schedule-block .sb-label { font-size: 13px; font-weight: 500; }
+  .schedule-block .sb-sub { font-size: 12px; margin-top: 2px; }
+  .sb-purple { background: var(--accent-light); }
+  .sb-purple .sb-time, .sb-purple .sb-sub { color: #534AB7; }
+  .sb-purple .sb-label { color: var(--accent); }
+  .sb-teal { background: var(--teal-light); }
+  .sb-teal .sb-time, .sb-teal .sb-sub { color: #0F6E56; }
+  .sb-teal .sb-label { color: var(--teal); }
+  .sb-coral { background: var(--coral-light); }
+  .sb-coral .sb-time, .sb-coral .sb-sub { color: #993C1D; }
+  .sb-coral .sb-label { color: var(--coral); }
+  .sb-amber { background: var(--amber-light); }
+  .sb-amber .sb-time, .sb-amber .sb-sub { color: #854F0B; }
+  .sb-amber .sb-label { color: var(--amber); }
+  .sb-gray { background: var(--bg); }
+  .sb-gray .sb-time, .sb-gray .sb-sub, .sb-gray .sb-label { color: var(--muted); }
+  .task-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+  .task-item:last-child { border-bottom: none; }
+  .task-check { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #ccc; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .task-check.done { background: var(--teal); border-color: var(--teal); }
+  .task-check.done::after { content: ''; display: block; width: 8px; height: 5px; border-left: 1.5px solid white; border-bottom: 1.5px solid white; transform: rotate(-45deg) translateY(-1px); }
+  .task-text { font-size: 13px; color: var(--text); flex: 1; }
+  .task-text.done { text-decoration: line-through; color: var(--muted); }
+  .task-tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; flex-shrink: 0; }
+  .tag-cs { background: var(--accent-light); color: var(--accent); }
+  .tag-biz { background: var(--amber-light); color: var(--amber); }
+  .tag-geo { background: var(--teal-light); color: var(--teal); }
+  .tag-os { background: var(--coral-light); color: var(--coral); }
+  .task-due { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .task-del { font-size: 18px; color: var(--muted); cursor: pointer; padding: 0 4px; line-height: 1; }
+  .task-del:hover { color: var(--coral); }
+  .add-task { display: flex; gap: 8px; margin-top: 1rem; flex-wrap: wrap; }
+  .add-task input, .add-task select { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 10px; border-radius: var(--radius-md); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); }
+  .add-task input[type=text] { flex: 1; min-width: 160px; }
+  .add-task select { width: 90px; }
+  .add-task input[type=date] { width: 140px; }
+  .btn { font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; padding: 8px 16px; border-radius: var(--radius-md); border: 0.5px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all 0.15s; }
+  .btn:hover { background: var(--bg); }
+  .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn-primary:hover { background: #3C3489; border-color: #3C3489; }
+  .progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .progress-label { font-size: 13px; color: var(--text); width: 90px; flex-shrink: 0; }
+  .progress-bar { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .pf-purple { background: var(--accent-mid); }
+  .pf-teal { background: var(--teal); }
+  .pf-coral { background: var(--coral); }
+  .pf-amber { background: var(--amber); }
+  .progress-pct { font-size: 12px; color: var(--muted); width: 30px; text-align: right; flex-shrink: 0; }
+  .ai-chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 0.75rem; max-height: 340px; overflow-y: auto; padding-right: 4px; }
+  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.6; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 4px; }
+  .bubble.ai { align-self: flex-start; background: var(--bg); color: var(--text); border: 0.5px solid var(--border); border-bottom-left-radius: 4px; white-space: pre-line; }
+  .ai-label { font-size: 10px; font-weight: 500; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; }
+  .chat-row { display: flex; gap: 8px; }
+  .chat-row input { flex: 1; font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 10px 12px; border-radius: var(--radius-md); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); }
+  .loading-dots span { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); margin: 0 2px; animation: blink 1.2s infinite; }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.75rem; }
+  .chip { font-size: 12px; font-family: 'DM Sans', sans-serif; padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .chip:hover { background: var(--accent-light); color: var(--accent); border-color: var(--accent-mid); }
+  .grade-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; padding-bottom: 9px; border-bottom: 0.5px solid var(--border); }
+  .grade-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .grade-course { font-size: 13px; color: var(--text); flex: 1; }
+  .grade-val { font-size: 15px; font-weight: 500; width: 44px; text-align: right; }
+  .grade-letter { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; }
+  .gl-a { background: var(--teal-light); color: var(--teal); }
+  .gl-b { background: var(--accent-light); color: var(--accent); }
+  .gl-c { background: var(--amber-light); color: var(--amber); }
+  textarea { font-family: 'DM Sans', sans-serif; font-size: 13px; width: 100%; padding: 10px 12px; border-radius: var(--radius-md); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); resize: vertical; line-height: 1.6; }
+  .note-saved { font-size: 12px; color: var(--teal); display: none; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+  .section-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .slider-row span { font-size: 12px; color: var(--muted); width: 80px; flex-shrink: 0; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-row .sv { font-size: 12px; color: var(--text); width: 36px; text-align: right; flex-shrink: 0; }
+  .gpa-big { font-family: 'DM Serif Display', serif; font-size: 60px; color: var(--text); text-align: center; padding: 1rem 0 0.25rem; }
+  .gpa-sub { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 1.5rem; }
+  .empty { text-align: center; padding: 2rem; color: var(--muted); font-size: 13px; }
+  @media (max-width: 600px) {
+    .two-col { grid-template-columns: 1fr; }
+    .stat-row { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <h1>StudyBrain</h1>
+      <p>Your AI-powered student planner</p>
+    </div>
+    <div class="date-badge" id="dateBadge"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')">Today</button>
+    <button class="tab" onclick="switchTab('tasks')">Tasks</button>
+    <button class="tab" onclick="switchTab('ai')">AI Assistant</button>
+    <button class="tab" onclick="switchTab('grades')">Grades</button>
+    <button class="tab" onclick="switchTab('notes')">Notes</button>
+  </div>
+
+  <!-- TODAY -->
+  <div class="panel active" id="panel-today">
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num" id="sTasks">5</div><div class="stat-label">total tasks</div></div>
+      <div class="stat"><div class="stat-num" id="sDone">1</div><div class="stat-label">completed</div></div>
+      <div class="stat"><div class="stat-num">4</div><div class="stat-label">classes today</div></div>
+    </div>
+    <div class="days-row" id="weekRow"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Today's schedule</div>
+        <div class="schedule-block sb-purple">
+          <div class="sb-time">9:00 – 10:15 AM</div>
+          <div class="sb-label">CS 331 – Computer Architecture</div>
+          <div class="sb-sub">Craven Hall 6101</div>
+        </div>
+        <div class="schedule-block sb-teal">
+          <div class="sb-time">11:00 AM – 12:15 PM</div>
+          <div class="sb-label">CS 443 – Database Systems</div>
+          <div class="sb-sub">Markstein Hall 124</div>
+        </div>
+        <div class="schedule-block sb-gray">
+          <div class="sb-time">12:15 – 1:00 PM</div>
+          <div class="sb-label">Lunch + review notes</div>
+          <div class="sb-sub">Study block</div>
+        </div>
+        <div class="schedule-block sb-coral">
+          <div class="sb-time">2:00 – 3:15 PM</div>
+          <div class="sb-label">CS 433 – Operating Systems</div>
+          <div class="sb-sub">Markstein Hall 202</div>
+        </div>
+        <div class="schedule-block sb-amber">
+          <div class="sb-time">4:00 – 5:00 PM</div>
+          <div class="sb-label">Operations Management</div>
+          <div class="sb-sub">Social & Behavioral Sci 1100</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Due soon</div>
+        <div id="dueSoon"></div>
+        <div class="card" style="margin-top:1rem;padding:1rem;background:var(--bg);border:none;">
+          <div class="card-title" style="margin-bottom:0.5rem;">Course progress</div>
+          <div class="progress-row"><span class="progress-label">CS 331</span><div class="progress-bar"><div class="progress-fill pf-purple" style="width:68%"></div></div><span class="progress-pct">68%</span></div>
+          <div class="progress-row"><span class="progress-label">CS 443</span><div class="progress-bar"><div class="progress-fill pf-teal" style="width:74%"></div></div><span class="progress-pct">74%</span></div>
+          <div class="progress-row"><span class="progress-label">CS 433</span><div class="progress-bar"><div class="progress-fill pf-coral" style="width:55%"></div></div><span class="progress-pct">55%</span></div>
+          <div class="progress-row"><span class="progress-label">Ops Mgmt</span><div class="progress-bar"><div class="progress-fill pf-amber" style="width:80%"></div></div><span class="progress-pct">80%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="panel" id="panel-tasks">
+    <div class="card">
+      <div class="section-head">
+        <span class="section-title">All tasks</span>
+        <span id="taskCount" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div id="taskList"></div>
+      <div class="add-task">
+        <input type="text" id="newTaskInput" placeholder="Add a task…" onkeydown="if(event.key==='Enter')addTask()" />
+        <select id="newCourse">
+          <option value="cs331">CS 331</option>
+          <option value="cs443">CS 443</option>
+          <option value="cs433">CS 433</option>
+          <option value="biz">Ops Mgmt</option>
+          <option value="geo">Geography</option>
+          <option value="other">Other</option>
+        </select>
+        <input type="date" id="newDue" />
+        <button class="btn btn-primary" onclick="addTask()">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI -->
+  <div class="panel" id="panel-ai">
+    <div class="card">
+      <div class="ai-label">StudyBrain AI</div>
+      <div class="ai-chat" id="chatBox"></div>
+      <div class="chips">
+        <div class="chip" onclick="sendChip('Help me plan my study schedule for this week')">Plan my week</div>
+        <div class="chip" onclick="sendChip('What should I prioritize right now?')">What to prioritize?</div>
+        <div class="chip" onclick="sendChip('Give me a 30-minute study plan for CS 331')">Study plan</div>
+        <div class="chip" onclick="sendChip('I feel overwhelmed. Help me break down my workload.')">Overwhelmed</div>
+        <div class="chip" onclick="sendChip('Tips to stay focused and stop procrastinating')">Focus tips</div>
+        <div class="chip" onclick="sendChip('Make me a Pomodoro schedule for today')">Pomodoro</div>
+      </div>
+      <div class="chat-row">
+        <input type="text" id="chatInput" placeholder="Ask anything about your schedule, tasks, or studying…" onkeydown="if(event.key==='Enter')sendMsg()" />
+        <button class="btn btn-primary" onclick="sendMsg()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRADES -->
+  <div class="panel" id="panel-grades">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Current grades</div>
+        <div class="grade-row"><span class="grade-course">CS 331 – Computer Architecture</span><span class="grade-val" id="gdisplay0">87%</span><span class="grade-letter" id="gl0">B+</span></div>
+        <div class="grade-row"><span class="grade-course">CS 443 – Database Systems</span><span class="grade-val" id="gdisplay1">91%</span><span class="grade-letter" id="gl1">A-</span></div>
+        <div class="grade-row"><span class="grade-course">CS 433 – Operating Systems</span><span class="grade-val" id="gdisplay2">78%</span><span class="grade-letter" id="gl2">C+</span></div>
+        <div class="grade-row"><span class="grade-course">Operations Mgmt</span><span class="grade-val" id="gdisplay3">94%</span><span class="grade-letter" id="gl3">A</span></div>
+        <div class="grade-row"><span class="grade-course">Cultural Geography</span><span class="grade-val" id="gdisplay4">88%</span><span class="grade-letter" id="gl4">B+</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">GPA calculator</div>
+        <div class="gpa-big" id="gpaNum">3.52</div>
+        <div class="gpa-sub">estimated GPA</div>
+        <div class="card-title">Adjust grades</div>
+        <div class="slider-row"><span>CS 331</span><input type="range" min="0" max="100" value="87" oninput="updateGrade(0,this.value)"><span class="sv" id="sv0">87%</span></div>
+        <div class="slider-row"><span>CS 443</span><input type="range" min="0" max="100" value="91" oninput="updateGrade(1,this.value)"><span class="sv" id="sv1">91%</span></div>
+        <div class="slider-row"><span>CS 433</span><input type="range" min="0" max="100" value="78" oninput="updateGrade(2,this.value)"><span class="sv" id="sv2">78%</span></div>
+        <div class="slider-row"><span>Ops Mgmt</span><input type="range" min="0" max="100" value="94" oninput="updateGrade(3,this.value)"><span class="sv" id="sv3">94%</span></div>
+        <div class="slider-row"><span>Geography</span><input type="range" min="0" max="100" value="88" oninput="updateGrade(4,this.value)"><span class="sv" id="sv4">88%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div class="panel" id="panel-notes">
+    <div class="two-col">
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">Class notes</span>
+          <span class="note-saved" id="noteSaved">Saved</span>
+        </div>
+        <div class="chips" style="margin-bottom:0.5rem;">
+          <div class="chip" onclick="switchNote('cs331')">CS 331</div>
+          <div class="chip" onclick="switchNote('cs443')">CS 443</div>
+          <div class="chip" onclick="switchNote('cs433')">CS 433</div>
+          <div class="chip" onclick="switchNote('biz')">Ops Mgmt</div>
+          <div class="chip" onclick="switchNote('geo')">Geography</div>
+          <div class="chip" onclick="switchNote('gen')">General</div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;" id="noteCurLabel">CS 331</div>
+        <textarea id="noteArea" rows="12" placeholder="Write your notes here…" oninput="saveNote()"></textarea>
+      </div>
+      <div class="card">
+        <div class="ai-label">Note AI</div>
+        <div class="ai-chat" id="noteChat" style="max-height:240px;"></div>
+        <div class="chips" style="margin-bottom:0.5rem;">
+          <div class="chip" onclick="noteChip('Summarize my notes in bullet points')">Summarize</div>
+          <div class="chip" onclick="noteChip('Quiz me on what I wrote')">Quiz me</div>
+          <div class="chip" onclick="noteChip('What are the key concepts from these notes?')">Key concepts</div>
+        </div>
+        <div class="chat-row">
+          <input type="text" id="noteInput" placeholder="Ask AI about your notes…" onkeydown="if(event.key==='Enter')sendNoteMsg()" />
+          <button class="btn btn-primary" onclick="sendNoteMsg()">Ask</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTES_KEY = {cs331:'',cs443:'',cs433:'',biz:'',geo:'',gen:''};
+const NOTE_LABELS = {cs331:'CS 331',cs443:'CS 443',cs433:'CS 433',biz:'Ops Mgmt',geo:'Geography',gen:'General'};
+let curNote = 'cs331';
+const grades = [87,91,78,94,88];
+
+function gpaFromPct(v) {
+  if(v>=93)return 4.0;if(v>=90)return 3.7;if(v>=87)return 3.3;if(v>=83)return 3.0;
+  if(v>=80)return 2.7;if(v>=77)return 2.3;if(v>=73)return 2.0;if(v>=70)return 1.7;
+  if(v>=67)return 1.3;if(v>=63)return 1.0;return 0.7;
+}
+function letterFromPct(v) {
+  if(v>=93)return'A';if(v>=90)return'A-';if(v>=87)return'B+';if(v>=83)return'B';
+  if(v>=80)return'B-';if(v>=77)return'C+';if(v>=73)return'C';if(v>=70)return'C-';
+  if(v>=67)return'D+';return'D';
+}
+function glClass(v) { return v>=80?'gl-a':v>=70?'gl-b':'gl-c'; }
+
+let tasks = [
+  {id:1,text:'CS 331 – 4-bit ALU homework',course:'cs331',due:'2026-03-20',done:false},
+  {id:2,text:'CS 443 – ER diagram normalization',course:'cs443',due:'2026-03-19',done:false},
+  {id:3,text:'CS 433 – Page replacement algorithms lab',course:'cs433',due:'2026-03-21',done:true},
+  {id:4,text:'Ops Mgmt – PERT/CPM quiz prep',course:'biz',due:'2026-03-18',done:false},
+  {id:5,text:'Geography weekly reflection post',course:'geo',due:'2026-03-22',done:false},
+];
+let nid = 6;
+
+const TAGS = {cs331:'CS 331',cs443:'CS 443',cs433:'CS 433',biz:'Ops Mgmt',geo:'Geography',other:'Other'};
+const TAG_CLS = {cs331:'tag-cs',cs443:'tag-cs',cs433:'tag-os',biz:'tag-biz',geo:'tag-geo',other:''};
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['today','tasks','ai','grades','notes'][i]===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+function fmtDate(d) {
+  if(!d)return'';
+  const dt=new Date(d+'T12:00:00');
+  return dt.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+
+function renderTasks() {
+  const tl = document.getElementById('taskList');
+  const tc = document.getElementById('taskCount');
+  const ds = document.getElementById('dueSoon');
+  const st = document.getElementById('sTasks');
+  const sd = document.getElementById('sDone');
+  const done = tasks.filter(t=>t.done).length;
+  if(st) st.textContent = tasks.length;
+  if(sd) sd.textContent = done;
+  if(tc) tc.textContent = (tasks.length-done)+' remaining';
+  if(tl) tl.innerHTML = tasks.map(t=>`
+    <div class="task-item">
+      <div class="task-check${t.done?' done':''}" onclick="toggleTask(${t.id})"></div>
+      <span class="task-text${t.done?' done':''}">${t.text}</span>
+      <span class="task-tag ${TAG_CLS[t.course]||''}">${TAGS[t.course]||'Other'}</span>
+      ${t.due?`<span class="task-due">${fmtDate(t.due)}</span>`:''}
+      <span class="task-del" onclick="delTask(${t.id})">×</span>
+    </div>`).join('');
+  if(ds) {
+    const soon = tasks.filter(t=>!t.done).slice(0,5);
+    ds.innerHTML = soon.length ? soon.map(t=>`
+      <div class="task-item">
+        <div class="task-check${t.done?' done':''}" onclick="toggleTask(${t.id})"></div>
+        <span class="task-text" style="font-size:13px;">${t.text}</span>
+        ${t.due?`<span class="task-due">${fmtDate(t.due)}</span>`:''}
+      </div>`).join('') : '<div class="empty">All caught up!</div>';
+  }
+}
+
+function toggleTask(id) { const t=tasks.find(t=>t.id===id); if(t)t.done=!t.done; renderTasks(); }
+function delTask(id) { tasks=tasks.filter(t=>t.id!==id); renderTasks(); }
+function addTask() {
+  const inp = document.getElementById('newTaskInput');
+  const course = document.getElementById('newCourse').value;
+  const due = document.getElementById('newDue').value;
+  if(!inp.value.trim()) return;
+  tasks.unshift({id:nid++,text:inp.value.trim(),course,due,done:false});
+  inp.value='';
+  renderTasks();
+}
+
+function buildWeek() {
+  const row = document.getElementById('weekRow');
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const now = new Date();
+  const start = new Date(now);
+  start.setDate(now.getDate()-now.getDay());
+  row.innerHTML = days.map((d,i)=>{
+    const dt=new Date(start); dt.setDate(start.getDate()+i);
+    const today=dt.toDateString()===now.toDateString();
+    const hasDot=[1,3,4].includes(i);
+    return `<div class="day-cell${today?' today':''}">
+      <div class="day-name">${d}</div>
+      <div class="day-num">${dt.getDate()}</div>
+      ${hasDot?'<div class="day-dot"></div>':''}
+    </div>`;
+  }).join('');
+}
+
+function updateGrade(i,v) {
+  grades[i]=parseInt(v);
+  document.getElementById('sv'+i).textContent=v+'%';
+  document.getElementById('gdisplay'+i).textContent=v+'%';
+  const letter=letterFromPct(parseInt(v));
+  const lel=document.getElementById('gl'+i);
+  lel.textContent=letter;
+  lel.className='grade-letter '+glClass(parseInt(v));
+  const gpa=grades.reduce((s,g)=>s+gpaFromPct(g),0)/grades.length;
+  document.getElementById('gpaNum').textContent=gpa.toFixed(2);
+}
+
+function switchNote(key) {
+  NOTES_KEY[curNote]=document.getElementById('noteArea').value;
+  curNote=key;
+  document.getElementById('noteArea').value=NOTES_KEY[key];
+  document.getElementById('noteCurLabel').textContent=NOTE_LABELS[key];
+}
+function saveNote() {
+  NOTES_KEY[curNote]=document.getElementById('noteArea').value;
+  const el=document.getElementById('noteSaved');
+  el.style.display='inline';
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.style.display='none',1500);
+}
+
+async function callAI(system, userMsg) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:[{role:'user',content:userMsg}]})
+  });
+  const d = await r.json();
+  return (d.content||[]).map(b=>b.text||'').join('') || 'No response.';
+}
+
+function addBubble(box, text, role) {
+  const d=document.createElement('div');
+  d.className='bubble '+role;
+  d.textContent=text;
+  box.appendChild(d);
+  box.scrollTop=box.scrollHeight;
+  return d;
+}
+function addLoader(box) {
+  const d=document.createElement('div');
+  d.className='bubble ai';
+  d.innerHTML='<div class="loading-dots"><span></span><span></span><span></span></div>';
+  box.appendChild(d);
+  box.scrollTop=box.scrollHeight;
+  return d;
+}
+
+const chatSys = `You are StudyBrain, a friendly AI assistant built into a student planner. The student is at Cal State San Marcos taking CS 331 (Computer Architecture), CS 443 (Database Systems), CS 433 (Operating Systems), Operations Management, and Cultural Geography. Help them manage time, prioritize tasks, plan study sessions, and stay motivated. Be warm, concise, and practical. Use short bullet points when listing steps. Keep responses under 180 words.`;
+
+async function sendMsg() {
+  const inp=document.getElementById('chatInput');
+  const box=document.getElementById('chatBox');
+  const text=inp.value.trim(); if(!text)return;
+  inp.value='';
+  addBubble(box,text,'user');
+  const summary=tasks.map(t=>`${t.done?'[done]':'[todo]'} ${t.text} (${TAGS[t.course]}, due ${t.due||'no date'})`).join('\n');
+  const loader=addLoader(box);
+  try {
+    const reply=await callAI(chatSys,`Today is Wednesday March 18, 2026.\nMy tasks:\n${summary}\n\nMessage: ${text}`);
+    loader.remove(); addBubble(box,reply,'ai');
+  } catch(e) { loader.remove(); addBubble(box,'Something went wrong, try again.','ai'); }
+}
+
+function sendChip(t) { document.getElementById('chatInput').value=t; sendMsg(); }
+
+const noteSys = `You are a helpful study assistant. The student shares their class notes. Help them summarize, quiz them, or explain concepts. Be concise. Keep responses under 200 words.`;
+
+async function sendNoteMsg() {
+  const inp=document.getElementById('noteInput');
+  const box=document.getElementById('noteChat');
+  const q=inp.value.trim(); if(!q)return;
+  inp.value='';
+  addBubble(box,q,'user');
+  const notes=NOTES_KEY[curNote]||'(no notes yet)';
+  const loader=addLoader(box);
+  try {
+    const reply=await callAI(noteSys,`My ${NOTE_LABELS[curNote]} notes:\n\n${notes}\n\nQuestion: ${q}`);
+    loader.remove(); addBubble(box,reply,'ai');
+  } catch(e) { loader.remove(); addBubble(box,'Something went wrong, try again.','ai'); }
+}
+
+function noteChip(t) { document.getElementById('noteInput').value=t; sendNoteMsg(); }
+
+function init() {
+  buildWeek();
+  document.getElementById('dateBadge').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  renderTasks();
+  const box=document.getElementById('chatBox');
+  addBubble(box,"Hey! I'm your AI study assistant. I can help you plan your week, prioritize tasks, build a study schedule, or talk through what you need to get done. What's on your mind?",'ai');
+}
+init();
+</script>
+</body>
+</html>
